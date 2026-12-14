@@ -59,30 +59,37 @@ run_integrity_checks() {
 
 run_unit_tests() {
   stage "Gate 1: camera capability, UI/manager startup, planner compatibility, and curve-deceleration tests"
-  uv run --python 3.12 --with pytest pytest -q \
+  uv run --python 3.12 --extra tools --with pytest pytest -q \
     openpilot/system/hardware/tests/test_capabilities.py \
     openpilot/system/manager/test/test_recording_policy.py \
     openpilot/system/ui/lib/tests/test_application.py \
     dragonpilot/dashy/tests/test_serverd_startup.py \
     dragonpilot/dashy/tests/test_recordings_api.py \
+    dragonpilot/dashy/tests/test_recording_times.py \
+    dragonpilot/dashy/tests/test_live_tracks.py \
     openpilot/system/loggerd/tests/test_recordings.py \
     openpilot/system/loggerd/tests/test_deleter.py \
     openpilot/selfdrive/controls/tests/test_curve_speed_limiter.py \
     openpilot/selfdrive/controls/tests/test_curve_planner_integration.py \
+    openpilot/selfdrive/controls/tests/test_autospeed_compatibility.py \
+    openpilot/selfdrive/controls/tests/test_desire_helper.py \
     dragonpilot/selfdrive/controls/lib/test_acm.py \
     dragonpilot/selfdrive/controls/lib/test_aem.py
 }
 
 run_native_bootstrap() {
-  if uv run --python 3.12 python -c "from msgq.visionipc import VisionStreamType; from openpilot.common.params import Params" >/dev/null 2>&1; then
+  if uv run --python 3.12 --extra tools python -c "from msgq.visionipc import VisionIpcClient; from openpilot.common.params import Params; from openpilot.selfdrive.controls.lib.longitudinal_planner import LongitudinalPlanner" >/dev/null 2>&1; then
     return
   fi
 
-  stage "Gate 1: native messaging bootstrap"
-  uv run --python 3.12 scons -j4 \
+  stage "Gate 1: native messaging and MPC bootstrap"
+  local extension_suffix
+  extension_suffix="$(uv run --python 3.12 --extra tools python -c 'import sysconfig; print(sysconfig.get_config_var("EXT_SUFFIX"))')"
+  uv run --python 3.12 --extra tools scons -j4 \
     openpilot/common/libparams_c.so \
-    msgq_repo/msgq/ipc_pyx.so \
-    msgq_repo/msgq/visionipc/visionipc_pyx.so
+    "msgq_repo/msgq/_ipc${extension_suffix}" \
+    "msgq_repo/msgq/visionipc/_visionipc${extension_suffix}" \
+    openpilot/selfdrive/controls/lib/longitudinal_mpc_lib/c_generated_code/acados_ocp_solver_pyx.so
 }
 
 run_quick() {
@@ -93,7 +100,7 @@ run_quick() {
 
 run_build() {
   stage "Gate 2: full SCons build"
-  uv run --python 3.12 scons -j4
+  uv run --python 3.12 --extra tools scons -j4
 }
 
 run_replay() {
@@ -101,7 +108,7 @@ run_replay() {
   # The current upstream selfdrived always emits the normal startup alert, while
   # the published replay reference still contains the retired startupMaster alert.
   # Ignore only those known startup presentation fields; all other outputs remain strict.
-  uv run --python 3.12 \
+  uv run --python 3.12 --extra tools \
     python openpilot/selfdrive/test/process_replay/test_processes.py \
       --whitelist-procs card selfdrived controlsd plannerd \
       --whitelist-cars TOYOTA \
@@ -116,13 +123,13 @@ run_replay() {
 
 run_sim() {
   stage "Gate 4: official MetaDrive simulation"
-  BLOCK="${BLOCK:-},journald,soundd" DP_CPU_ONLY_SIMULATION=1 CI=1 \
+  BLOCK="${BLOCK:-},journald,soundd" DP_CPU_ONLY_SIMULATION=1 LP_NUM_THREADS="${LP_NUM_THREADS:-4}" CI=1 \
     xvfb-run -a -s "-screen 0 1920x1080x24" \
-    uv run --python 3.12 \
+    uv run --python 3.12 --extra tools \
     --with "${METADRIVE_DEP}" \
     --with pytest \
     python -m pytest -q \
-      openpilot/tools/sim/tests/test_metadrive_bridge.py::TestMetaDriveBridge::test_driving
+      openpilot/tools/sim/tests/test_metadrive_bridge.py::TestMetaDriveBridge
 }
 
 case "${MODE}" in

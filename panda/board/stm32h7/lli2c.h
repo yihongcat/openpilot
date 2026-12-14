@@ -1,3 +1,5 @@
+#pragma once
+
 // TODO: this driver relies heavily on polling,
 // if we want it to be more async, we should use interrupts
 
@@ -17,7 +19,7 @@ void i2c_reset(I2C_TypeDef *I2C) {
   register_set_bits(&I2C->CR1, I2C_CR1_PE);
 }
 
-bool i2c_write_reg(I2C_TypeDef *I2C, uint8_t addr, uint8_t reg, uint8_t value) {
+static bool i2c_write_reg(I2C_TypeDef *I2C, uint8_t addr, uint8_t reg, uint8_t value) {
   bool ret = false;
 
   // Setup transfer and send START + addr
@@ -35,7 +37,8 @@ bool i2c_write_reg(I2C_TypeDef *I2C, uint8_t addr, uint8_t reg, uint8_t value) {
 
     // check if we lost arbitration
     if ((I2C->ISR & I2C_ISR_ARLO) != 0U) {
-      register_set_bits(&I2C->ICR, I2C_ICR_ARLOCF);
+      // ICR is write-one-to-clear and must not enter the register integrity map.
+      I2C->ICR = I2C_ICR_ARLOCF;
     } else {
       ret = true;
       break;
@@ -63,7 +66,7 @@ end:
   return ret;
 }
 
-bool i2c_read_reg(I2C_TypeDef *I2C, uint8_t addr, uint8_t reg, uint8_t *value) {
+static bool i2c_read_reg(I2C_TypeDef *I2C, uint8_t addr, uint8_t reg, uint8_t *value) {
   bool ret = false;
 
   // Setup transfer and send START + addr
@@ -81,7 +84,7 @@ bool i2c_read_reg(I2C_TypeDef *I2C, uint8_t addr, uint8_t reg, uint8_t *value) {
 
     // check if we lost arbitration
     if ((I2C->ISR & I2C_ISR_ARLO) != 0U) {
-      register_set_bits(&I2C->ICR, I2C_ICR_ARLOCF);
+      I2C->ICR = I2C_ICR_ARLOCF;
     } else {
       ret = true;
       break;
@@ -108,7 +111,7 @@ bool i2c_read_reg(I2C_TypeDef *I2C, uint8_t addr, uint8_t reg, uint8_t *value) {
 
   // check if we lost arbitration
   if ((I2C->ISR & I2C_ISR_ARLO) != 0U) {
-    register_set_bits(&I2C->ICR, I2C_ICR_ARLOCF);
+    I2C->ICR = I2C_ICR_ARLOCF;
     ret = false;
     goto end;
   }

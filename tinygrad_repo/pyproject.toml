@@ -1,6 +1,6 @@
 [project]
 name = "tinygrad"
-version = "0.13.0"
+version = "0.14.0"
 description = "You like pytorch? You like micrograd? You love tinygrad! <3"
 authors = [{ name = "George Hotz" }]
 
@@ -25,11 +25,11 @@ packages = [
   'tinygrad.codegen.late',
   'tinygrad.engine',
   'tinygrad.llm',
+  'tinygrad.llm.kernels',
   'tinygrad.mixin',
   'tinygrad.nn',
   'tinygrad.renderer',
   'tinygrad.renderer.amd',
-  'tinygrad.renderer.isa',
   'tinygrad.runtime',
   'tinygrad.runtime.autogen',
   'tinygrad.runtime.autogen.am',
@@ -38,10 +38,9 @@ packages = [
   'tinygrad.runtime.autogen.amd.rdna4',
   'tinygrad.runtime.autogen.amd.cdna',
   'tinygrad.runtime.autogen.nv_regs',
-  'tinygrad.runtime.graph',
   'tinygrad.runtime.support',
   'tinygrad.runtime.support.am',
-  'tinygrad.runtime.support.mlx',
+  'tinygrad.runtime.support.rdma',
   'tinygrad.runtime.support.nv',
   'tinygrad.schedule',
   'tinygrad.uop',
@@ -59,10 +58,10 @@ tinygrad = ["py.typed"]
 # triton = ["triton-nightly>=2.1.0.dev20231014192330"]
 linting = [
   "pylint",
-  "mypy==1.19.1",
+  "mypy==2.3.1",
   "typing-extensions",
   "pre-commit",
-  "ruff==0.14.10",
+  "ruff==0.16.4",
   "numpy",
   "typeguard",
 ]
@@ -74,10 +73,9 @@ testing_minimal = [
   "torch==2.9.1",
   "pytest",
   "pytest-xdist",
-  "pytest-timeout",
   "pytest-split",
   "hypothesis>=6.148.9",
-  "z3-solver<4.15.4",  # 4.15.4 has a segfault when creating many z3.Context()
+  "z3-solver==5.1.0.0",
 ]
 testing_unit = ["tinygrad[testing_minimal]", "tqdm", "safetensors", "tabulate", "openai", "gguf>=0.18", "capstone"]
 testing = [
@@ -85,7 +83,7 @@ testing = [
   "pillow",
   "onnx==1.19.0",
   "onnx2torch",
-  "onnxruntime",
+  "onnxruntime==1.24.1",
   "opencv-python",
   "transformers",
   "sentencepiece",
@@ -112,6 +110,10 @@ docs = [
   "numpy",
 ]
 mesa = ["tinymesa==25.2.7.2"]
+autogen = [
+  "pyyaml",
+  "mako",
+]
 
 
 [tool.mutmut]
@@ -132,7 +134,7 @@ do_not_mutate = [
   "tinygrad/mixin/gradient.py",
   "tinygrad/tensor.py",
 ]
-tests_dir = ["test/test_tiny.py", "test/backend/test_ops.py"]
+tests_dir = ["test/test_tiny.py", "test/runtime/test_ops.py"]
 debug = true
 
 
@@ -160,8 +162,6 @@ norecursedirs = [
   ".hypothesis",
   ".git",
 ]
-timeout = 300
-timeout_func_only = true
 testpaths = ["test"]
 filterwarnings = [
   # Ignore SWIG warnings from importlib

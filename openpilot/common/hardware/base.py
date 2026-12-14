@@ -69,9 +69,6 @@ class HardwareBase(ABC):
     except Exception:
       return default
 
-  def booted(self) -> bool:
-    return True
-
   def reboot(self, reason=None):
     print("REBOOT!")
 
@@ -144,6 +141,9 @@ class HardwareBase(ABC):
 
   def get_modem_temperatures(self):
     return []
+
+  def get_modem_state(self) -> dict:
+    return {}
 
   def initialize_hardware(self):
     pass
